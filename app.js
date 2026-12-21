@@ -1,8 +1,15 @@
 /* ---------- базовые коэффициенты ---------- */
+/* Ползунки чувствительности в Free Fire идут до 200. Свободный обзор — до 120. */
 const BASE = {
-  1: { general: 96, red: 92, x2: 86, x4: 80, sniper: 70, free: 76, dpi: 480, fire: 62 },
-  2: { general: 90, red: 84, x2: 78, x4: 72, sniper: 62, free: 68, dpi: 460, fire: 58 },
-  3: { general: 82, red: 76, x2: 70, x4: 64, sniper: 54, free: 62, dpi: 440, fire: 54 }
+  1: { general: 118, red: 110, x2: 100, x4: 92, sniper: 74, free: 104 },
+  2: { general: 110, red: 102, x2: 94, x4: 86, sniper: 68, free: 96 },
+  3: { general: 102, red: 94, x2: 86, x4: 78, sniper: 60, free: 88 }
+};
+
+const GRAPHICS = {
+  1: "Графика «Плавно», тени выкл, FPS «Высокий». Так экран 60 Гц держит ровный FPS.",
+  2: "Графика «Стандарт», тени выкл, FPS «Высокий». Картинка чистая, просадок нет.",
+  3: "Графика «Ультра», тени вкл, FPS «Максимум». Флагман тянет без просадок."
 };
 
 const TIER_NAME = { 1: "Бюджетный", 2: "Средний класс", 3: "Флагман" };
@@ -28,350 +35,32 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, Math.round(v))); }
 
 function compute(m) {
   const b = BASE[m.tier];
-  const adj = (m.hz >= 144 ? -6 : m.hz >= 120 ? -4 : 0) + (m.inch >= 6.7 ? -4 : m.inch <= 5.2 ? 4 : 0);
-  const c = (v) => clamp(v + adj, 20, 100);
+  const adj = (m.hz >= 144 ? -8 : m.hz >= 120 ? -5 : 0) + (m.inch >= 6.7 ? -5 : m.inch <= 5.2 ? 5 : 0);
+  const c = (v) => clamp(v + adj, 20, 200);
   return {
     general: c(b.general),
     red: c(b.red),
     x2: c(b.x2),
     x4: c(b.x4),
     sniper: c(b.sniper),
-    free: c(b.free),
-    dpi: b.dpi,
-    fire: clamp(b.fire + (m.inch <= 5.2 ? 6 : 0) - (m.inch >= 6.7 ? 4 : 0), 38, 90),
-    gyro: clamp(72 + (m.hz >= 120 ? 5 : 0) - (m.inch >= 6.7 ? 4 : 0) - (m.tier === 3 ? 3 : 0), 30, 100),
-    drag: clamp(86 - (m.inch >= 6.7 ? 5 : 0) + (m.tier === 3 ? 4 : 0), 40, 100),
-    fireOpacity: 62,
-    hud: m.inch >= 6.7 ? 88 : 100
+    free: clamp(b.free + adj, 20, 120),
+    fire: clamp(62 + (m.inch <= 5.2 ? 6 : 0) - (m.inch >= 6.7 ? 4 : 0), 38, 90),
+    fireOpacity: 55,
+    hud: m.inch >= 6.7 ? 88 : 100,
+    graphics: GRAPHICS[m.tier]
   };
 }
 
 const FREE_ROWS = [
-  ["Обзор (общая)", "general"],
-  ["Красная точка", "red"],
-  ["Прицел 2x", "x2"],
-  ["Прицел 4x", "x4"],
-  ["Снайперский прицел", "sniper"],
-  ["Свободный обзор (Free Look)", "free"]
+  ["Обзор (общая)", "general", 200],
+  ["Красная точка", "red", 200],
+  ["Прицел 2x", "x2", 200],
+  ["Прицел 4x", "x4", 200],
+  ["Снайперский прицел", "sniper", 200],
+  ["Свободный обзор (скользящий курсор)", "free", 120]
 ];
 
 const PREMIUM_ROWS = [
-  ["Гироскоп", "gyro"],
-  ["Скорость свайпа прицела", "drag"],
-  ["Прозрачность кнопки огня", "fireOpacity"],
-  ["Размер HUD и кнопок", "hud"]
+  ["Прозрачность кнопки огня", "fireOpacity", 100],
+  ["Размер HUD и кнопок", "hud", 120]
 ];
-
-/* ---------- советы ---------- */
-const BRAND_TIPS = {
-  iphone: "Выключи «Адаптивную яркость» и низкий режим энергосбережения — iPhone не будет резать FPS.",
-  samsung: "В Game Booster выбери «Максимальная производительность» и отключи автооптимизацию — меньше фризов.",
-  poco: "Включи Turbo Game Mode в MIUI и закрепи память — POCO держит стабильные 90–120 FPS.",
-  redmi: "Отключи «Экономию памяти» и анимации в настройках для разработчика — быстрее отклик.",
-  xiaomi: "В Game Turbo поставь режим «Производительность» и заблокируй авто-яркость.",
-  infinix: "Включи Game Mode и закрой фоновые приложения — это убирает просадки ниже 45 FPS.",
-  tecno: "Включи Game Space и очисти память перед матчем — телефон не будет греться.",
-  realme: "В Game Space включи Pro Gamer Mode и отключи уведомления в игре.",
-  oppo: "Включи игровой режим и «God Mode» в Game Space — отклик станет быстрее.",
-  vivo: "Включи Ultra Game Mode и отключи энергосбережение — звук и тач работают лучше.",
-  iqoo: "Включи Monster Mode — телефон разгонится до максимума FPS.",
-  oneplus: "Включи Pro Gaming Mode и экран 120 Гц — свайпы станут плавнее.",
-  honor: "Включи «Режим игры» и отключи анимации интерфейса.",
-  huawei: "Отключи «Режим энергосбережения» и включи «Игровой режим» в оптимизаторе.",
-  motorola: "Выключи «Адаптивную батарею» — не будет резких падений FPS в бою.",
-  google: "Отключи «Адаптивную батарею» и Adaptive Connectivity перед матчем.",
-  gaming: "Включи X Mode / Game Space и обнови драйверы GPU — это твоё главное преимущество.",
-  other: "Закрой фоновые приложения и отключи энергосбережение перед матчем."
-};
-
-function lifehacks(m, brand) {
-  const list = [];
-  list.push(BRAND_TIPS[brand] || BRAND_TIPS.other);
-  if (m.tier === 1) list.push("Телефон бюджетный: графика «Плавно», тени выкл, FPS «Высокий». Картинка хуже, но стрельба точнее.");
-  if (m.tier === 2) list.push("Средний класс: графика «Стандарт», тени выкл, FPS «Высокий». Так держится стабильный тайминг.");
-  if (m.tier === 3) list.push("Флагман: графика «Ультра», FPS максимум. Сенсор ставь как в настройках ниже — он рассчитан на быстрый экран.");
-  if (m.hz >= 120) list.push("Экран " + m.hz + " Гц: включи максимальную частоту в настройках экрана, иначе настройки будут казаться «вязкими».");
-  if (m.hz === 60) list.push("Экран 60 Гц: не завышай чувствительность — спавны и повороты будут дёргаться.");
-  if (m.inch <= 5.5) list.push("Маленький экран: включи 3 пальца и вынеси огонь в правый верх. Остальное место отдай под обзор.");
-  if (m.inch >= 6.7) list.push("Большой экран: вынеси кнопку огня ближе к центру справа, чтобы большой палец доставал без наклона.");
-  list.push("Проверь настройки в тренировке 5 минут: 10 выстрелов по дальней цели — если не попадаешь, сбавь прицел 4x на 3–5.");
-  list.push("Не меняй все ползунки сразу. Меняй по одному за матч, иначе не поймёшь, что помогло.");
-  return list;
-}
-
-/* ---------- текстовые блоки ---------- */
-function bot(inner) {
-  return '<div class="msg"><div class="bubble">' + inner + "</div></div>";
-}
-function me(inner) {
-  return '<div class="msg user"><div class="bubble">' + inner + "</div></div>";
-}
-
-function fullName(brand, modelName) {
-  return modelName.toLowerCase().startsWith(brand.name.toLowerCase())
-    ? modelName
-    : brand.name + " " + modelName;
-}
-
-function specChips(m) {
-  const acc = m.hz >= 120;
-  return '<div class="specs">' +
-    '<span class="chip">' + m.inch + "″</span>" +
-    '<span class="chip">' + m.hz + " Гц" + (acc ? " ⚡" : "") + "</span>" +
-    '<span class="chip">' + TIER_NAME[m.tier] + "</span>" +
-    "</div>";
-}
-
-function sliderRow(label, key, val) {
-  return '<div class="row">' +
-    '<div class="rowTop"><span>' + label + '</span><b data-val="' + key + '">' + val + "</b></div>" +
-    '<input type="range" min="0" max="100" value="' + val + '" data-key="' + key + '">' +
-    "</div>";
-}
-
-/* ---------- экраны ---------- */
-function renderStart() {
-  const lastBtn = state.last
-    ? '<button class="btn small" data-act="last">↩ ' + state.last.brandName + " " + state.last.name + "</button>"
-    : "";
-  return (
-    me("Настройки под мой телефон") +
-    bot(
-      "<p>Привет 👋 Я бот настроек <b>Free Fire</b>.</p>" +
-      "<p>Работаю почти со всеми моделями: iPhone 5 → 18 Pro Max, POCO, Samsung, Redmi, Infinix, Tecno, realme, vivo и другие.</p>" +
-      '<button class="btn primary" data-act="brands">📱 Выбрать устройство</button>' +
-      (lastBtn ? '<div class="back-row">' + lastBtn + "</div>" : "") +
-      '<p class="small" style="margin-top:12px">Есть два вида настроек: обычные — бесплатно, и премиум — за 30 ⭐: больше ползунков, гироскоп и лайфхаки.</p>' +
-      '<button class="btn" data-act="premium-tab" style="margin-top:8px">⭐ Посмотреть премиум</button>'
-    )
-  );
-}
-
-function renderBrands() {
-  const grid = BRANDS.map(
-    (b) => '<button class="btn small" data-act="brand" data-id="' + b.id + '">' + b.name + "</button>"
-  ).join("");
-  return (
-    me("Выбрать устройство") +
-    bot(
-      "<p>Выбери марку телефона. Потом выбери модель.</p>" +
-      '<input class="search" id="search" placeholder="Или найди модель: A56, 13 Pro Max, Poco X6…" value="' + state.search + '">' +
-      '<div class="brand-grid">' + grid + "</div>" +
-      '<div id="searchResults"></div>' +
-      '<div class="back-row"><button class="btn ghost small" data-act="back-start">← Назад</button></div>'
-    )
-  );
-}
-
-function modelRow(b, idx, m) {
-  return '<button class="model-row" data-act="model" data-b="' + b.id + '" data-i="' + idx + '">' +
-    "<span>" + fullName(b, m[0]) + "</span>" +
-    '<span class="spec">' + m[2] + "″ · " + m[3] + " Гц</span></button>";
-}
-
-function renderModels() {
-  const b = BRANDS.find((x) => x.id === state.brandId);
-  const rows = b.models.map((m, i) => modelRow(b, i, m)).join("");
-  return (
-    me(b.name) +
-    bot(
-      "<p><b>" + b.name + "</b> — " + b.models.length + " моделей. Выбери свою:</p>" +
-      '<div class="model-list">' + rows + "</div>" +
-      '<div class="back-row"><button class="btn ghost small" data-act="brands">← Другие марки</button></div>'
-    )
-  );
-}
-
-function renderSettings() {
-  const m = state.model;
-  const brand = BRANDS.find((x) => x.id === state.brandId);
-  state.calc = state.calc || compute(m);
-  const c = state.calc;
-  const tabs =
-    '<div class="tabs">' +
-    '<button class="tab ' + (state.tab === "free" ? "active" : "") + '" data-act="tab" data-tab="free">Обычные · free</button>' +
-    '<button class="tab ' + (state.tab === "premium" ? "active" : "") + '" data-act="tab" data-tab="premium">Премиум ⭐</button>' +
-    "</div>";
-
-  let body = "";
-  if (state.tab === "free") {
-    body =
-      '<div class="section-title">Чувствительность</div>' +
-      FREE_ROWS.map(([l, k]) => sliderRow(l, k, c[k])).join("") +
-      '<div class="section-title">Кнопка огня</div>' +
-      sliderRow("Размер кнопки огня", "fire", c.fire) +
-      '<p class="small">DPI: <b>' + c.dpi + "</b> · позиция: справа, чуть выше центра · палец не должен уходить с экрана.</p>" +
-      '<div class="section-title">Короткий лайфхак</div>' +
-      '<div class="tips"><div class="tip">' + (BRAND_TIPS[brand.id] || BRAND_TIPS.other) + "</div></div>" +
-      '<div class="back-row"><button class="btn primary" data-act="copy">📋 Скопировать настройки</button></div>' +
-      '<div class="copy-status" id="copyStatus"></div>';
-  } else if (!state.premium) {
-    body =
-      '<div class="lock">' +
-      '<div class="big">⭐</div>' +
-      "<h3>Премиум-настройки</h3>" +
-      "<p>Открой за 30 звёзд и получи больше вещей:</p>" +
-      '<ul class="perk">' +
-      "<li>Все ползунки: гироскоп, свайп, HUD</li>" +
-      "<li>Позиция и прозрачность кнопки огня</li>" +
-      "<li>DPI и точный тайминг под модель</li>" +
-      "<li>7–9 лайфхаков под твою марку</li>" +
-      "<li>Готовый текст для копирования</li>" +
-      "</ul>" +
-      '<button class="btn primary" data-act="unlock">Открыть за 30 ⭐</button>' +
-      '<p class="small" style="margin-top:10px">Звёзды списываются один раз — премиум остаётся навсегда.</p>' +
-      "</div>";
-  } else {
-    body =
-      '<div class="section-title">Точные настройки</div>' +
-      FREE_ROWS.map(([l, k]) => sliderRow(l, k, c[k])).join("") +
-      '<div class="section-title">Только в премиуме</div>' +
-      PREMIUM_ROWS.map(([l, k]) => sliderRow(l, k, c[k])).join("") +
-      '<div class="section-title">Кнопка огня</div>' +
-      sliderRow("Размер кнопки огня", "fire", c.fire) +
-      '<p class="small">DPI: <b>' + c.dpi + "</b> · схема: 4 пальца · огонь справа сверху, прыжок слева.</p>" +
-      '<div class="section-title">Лайфхаки</div>' +
-      '<div class="tips">' + lifehacks(m, brand.id).map((t) => '<div class="tip">' + t + "</div>").join("") + "</div>" +
-      '<div class="back-row"><button class="btn primary" data-act="copy">📋 Скопировать всё</button></div>' +
-      '<div class="copy-status" id="copyStatus"></div>';
-  }
-
-  return (
-    me(fullName(brand, m.name)) +
-    bot(
-      '<div class="device"><div class="name">' + fullName(brand, m.name) + "</div>" + specChips(m) + "</div>" +
-      tabs + body +
-      '<div class="back-row"><button class="btn ghost small" data-act="models">← Другая модель</button></div>'
-    )
-  );
-}
-
-/* ---------- рендер ---------- */
-function render() {
-  if (state.view === "start") app.innerHTML = renderStart();
-  if (state.view === "brands") app.innerHTML = renderBrands();
-  if (state.view === "models") app.innerHTML = renderModels();
-  if (state.view === "settings") app.innerHTML = renderSettings();
-
-  hint.textContent =
-    state.view === "settings"
-      ? "Ползунки можно двигать — подстрой под себя"
-      : "Выбери устройство — бот пришлёт настройки";
-
-  starCount.textContent = state.stars;
-  app.scrollTop = app.scrollHeight;
-
-  const s = document.getElementById("search");
-  if (s) {
-    s.addEventListener("input", onSearch);
-    if (state.search) onSearch({ target: s });
-  }
-}
-
-function onSearch(e) {
-  state.search = e.target.value.trim();
-  const box = document.getElementById("searchResults");
-  if (!box) return;
-  if (state.search.length < 2) { box.innerHTML = ""; return; }
-  const q = state.search.toLowerCase();
-  const hits = [];
-  BRANDS.forEach((b) => b.models.forEach((m, i) => {
-    if (fullName(b, m[0]).toLowerCase().includes(q)) hits.push({ b, i, m });
-  }));
-  box.innerHTML = hits.length
-    ? '<div class="section-title">Найдено: ' + hits.length + '</div><div class="model-list">' +
-      hits.slice(0, 60).map((h) => modelRow(h.b, h.i, h.m)).join("") + "</div>"
-    : '<p class="small" style="margin-top:10px">Ничего не нашёл. Выбери марку выше.</p>';
-}
-
-/* ---------- действия ---------- */
-function openModel(brandId, index) {
-  const brand = BRANDS.find((x) => x.id === brandId);
-  const raw = brand.models[index];
-  state.brandId = brandId;
-  state.model = { name: raw[0], tier: raw[1], inch: raw[2], hz: raw[3] };
-  state.calc = compute(state.model);
-  state.tab = "free";
-  state.view = "settings";
-  state.search = "";
-  localStorage.setItem("ff_last", JSON.stringify({ brandId: brandId, brandName: brand.name, name: raw[0] }));
-  render();
-}
-
-function copySettings() {
-  const m = state.model;
-  const brand = BRANDS.find((x) => x.id === state.brandId);
-  const c = state.calc;
-  const lines = [
-    "Free Fire — настройки",
-    fullName(brand, m.name) + " (" + m.inch + "″, " + m.hz + " Гц)",
-    "",
-    "Обзор: " + c.general,
-    "Красная точка: " + c.red,
-    "2x: " + c.x2,
-    "4x: " + c.x4,
-    "Снайпер: " + c.sniper,
-    "Свободный обзор: " + c.free,
-    "Кнопка огня (размер): " + c.fire,
-    "DPI: " + c.dpi
-  ];
-  if (state.premium) {
-    lines.push("Гироскоп: " + c.gyro, "Свайп прицела: " + c.drag, "Прозрачность огня: " + c.fireOpacity, "HUD: " + c.hud);
-  }
-  const text = lines.join("\n");
-  const status = document.getElementById("copyStatus");
-  const done = () => { if (status) status.textContent = "Скопировано ✓"; };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
-  } else {
-    fallbackCopy(text, done);
-  }
-}
-
-function fallbackCopy(text, done) {
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand("copy"); done(); } catch (e) {}
-  document.body.removeChild(ta);
-}
-
-function unlockPremium() {
-  state.premium = true;
-  state.stars = 0;
-  state.tab = "premium";
-  localStorage.setItem("ff_premium", "1");
-  localStorage.setItem("ff_stars", "0");
-  render();
-}
-
-app.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-act]");
-  if (!el) return;
-  const act = el.dataset.act;
-
-  if (act === "brands") { state.view = "brands"; state.search = ""; render(); }
-  else if (act === "back-start") { state.view = "start"; state.search = ""; render(); }
-  else if (act === "brand") { state.brandId = el.dataset.id; state.view = "models"; render(); }
-  else if (act === "model") { openModel(el.dataset.b, Number(el.dataset.i)); }
-  else if (act === "models") { state.view = "models"; render(); }
-  else if (act === "last" && state.last) { openModel(state.last.brandId, BRANDS.find((b) => b.id === state.last.brandId).models.findIndex((m) => m[0] === state.last.name)); }
-  else if (act === "tab") { state.tab = el.dataset.tab; render(); }
-  else if (act === "premium-tab") { state.tab = "premium"; if (state.model) state.view = "settings"; render(); }
-  else if (act === "unlock") { unlockPremium(); }
-  else if (act === "copy") { copySettings(); }
-});
-
-app.addEventListener("input", (e) => {
-  const r = e.target;
-  if (r.type !== "range" || !state.calc) return;
-  const key = r.dataset.key;
-  state.calc[key] = Number(r.value);
-  const out = app.querySelector('[data-val="' + key + '"]');
-  if (out) out.textContent = r.value;
-});
-
-render();
