@@ -14,6 +14,12 @@ const TOKEN =
   "";
 const API = "https://api.telegram.org/bot" + TOKEN;
 const PRICE_STARS = 30;
+// Админы: ID из переменной ADMIN_ID — можно несколько через запятую.
+const ADMIN_IDS = (process.env.ADMIN_ID || "")
+  .split(/[,\s]+/)
+  .map((s) => s.trim())
+  .filter((s) => /^\d+$/.test(s));
+const isAdmin = (id) => ADMIN_IDS.includes(String(id));
 // На FadeHost папка /data сохраняется между деплоями. Локально пишем в ./data.
 const DATA_DIR =
   process.env.DATA_DIR || (fs.existsSync("/data") ? "/data" : path.join(__dirname, "data"));
@@ -21,12 +27,69 @@ const DATA_FILE = path.join(DATA_DIR, "data.json");
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
 
 /* ---------- хранилище платных пользователей ---------- */
-let db = { paid: {} };
-try { db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) { db = { paid: {} }; }
+let db = { paid: {}, users: {}, testStars: {} };
+try { db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) { db = { paid: {}, users: {}, testStars: {} }; }
+db.paid = db.paid || {};
+db.users = db.users || {};
+db.testStars = db.testStars || {};
 function saveDb() {
   try { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); } catch (e) { console.error("save:", e.message); }
 }
 const isPaid = (id) => Boolean(db.paid[String(id)]);
+
+/* ---------- учёт пользователей ---------- */
+function touchUser(from) {
+  if (!from || from.is_bot) return;
+  const id = String(from.id);
+  const now = new Date().toISOString();
+  const u = db.users[id] || { first: now };
+  u.name = [from.first_name, from.last_name].filter(Boolean).join(" ") || "без имени";
+  u.username = from.username || "";
+  u.last = now;
+  u.count = (u.count || 0) + 1;
+  db.users[id] = u;
+  saveDb();
+}
+
+function statsText() {
+  const ids = Object.keys(db.users);
+  const day = Date.now() - 864e5;
+  const week = Date.now() - 7 * 864e5;
+  const active24 = ids.filter((id) => Date.parse(db.users[id].last) > day).length;
+  const active7 = ids.filter((id) => Date.parse(db.users[id].last) > week).length;
+  const paidIds = Object.keys(db.paid);
+  const real = paidIds.filter((id) => !db.paid[id].test);
+  const test = paidIds.length - real.length;
+  const stars = real.reduce((s, id) => s + (db.paid[id].amount || 0), 0);
+  return (
+    "📊 <b>Статистика</b>\n\n" +
+    "Пользователей всего: <b>" + ids.length + "</b>\n" +
+    "Активных за 24 часа: <b>" + active24 + "</b>\n" +
+    "Активных за 7 дней: <b>" + active7 + "</b>\n\n" +
+    "Премиум открыт: <b>" + paidIds.length + "</b>\n" +
+    "• оплатили: <b>" + real.length + "</b>\n" +
+    "• тестовых выдач: <b>" + test + "</b>\n" +
+    "Заработано: <b>" + stars + " ⭐</b>"
+  );
+}
+
+function usersText() {
+  const list = Object.keys(db.users)
+    .map((id) => ({ id, u: db.users[id] }))
+    .sort((a, b) => Date.parse(b.u.last) - Date.parse(a.u.last))
+    .slice(0, 15);
+  if (!list.length) return "👥 Пока никто не писал боту.";
+  return (
+    "👥 <b>Последние пользователи</b>\n\n" +
+    list.map((x, i) =>
+      (i + 1) + ". " + x.u.name +
+      (x.u.username ? " (@" + x.u.username + ")" : "") +
+      " · <code>" + x.id + "</code>" +
+      (isPaid(x.id) ? (db.paid[x.id].test ? " · тест" : " · ⭐") : "")
+    ).join("\n") +
+    "\n\nВсего: " + Object.keys(db.users).length
+  );
+}
 
 /* ---------- настройки ---------- */
 const BASE = {
@@ -210,6 +273,32 @@ function settingsKeyboard(brandId, index, paid, tab) {
   return { inline_keyboard: rows };
 }
 
+/* ---------- админ-меню ---------- */
+function adminKeyboard(userId) {
+  const stars = db.testStars[String(userId)] || 0;
+  return {
+    inline_keyboard: [
+      [
+        { text: "📊 Статистика", callback_data: "adm|stats" },
+        { text: "👥 Пользователи", callback_data: "adm|users" }
+      ],
+      [{ text: "⭐ +30 виртуальных (у меня: " + stars + ")", callback_data: "adm|stars" }],
+      [{ text: "🎁 Открыть премиум себе (тест)", callback_data: "adm|grant" }],
+      [{ text: "🏠 Марки", callback_data: "brands" }]
+    ]
+  };
+}
+
+function adminMenuText(userId) {
+  const stars = db.testStars[String(userId)] || 0;
+  return (
+    "🛠 <b>Админ-меню</b>\n\n" +
+    "Виртуальные звёзды: <b>" + stars + "</b>\n" +
+    "Премиум для теста: <b>" + (isPaid(userId) ? (db.paid[String(userId)].test ? "открыт (тест)" : "открыт") : "нет") + "</b>\n\n" +
+    "Виртуальные звёзды нужны только для рекламы и проверки оплаты. Реальные звёзды они не заменяют."
+  );
+}
+
 /* ---------- Telegram API ---------- */
 async function api(method, payload) {
   const res = await fetch(API + "/" + method, {
@@ -254,7 +343,8 @@ async function onStart(msg) {
   await send(msg.chat.id, text, {
     inline_keyboard: [
       [{ text: "📱 Выбрать устройство", callback_data: "brands" }],
-      [{ text: "🔎 Найти по названию", callback_data: "search" }]
+      [{ text: "🔎 Найти по названию", callback_data: "search" }],
+      ...(isAdmin(msg.from.id) ? [[{ text: "🛠 Админ-меню", callback_data: "adm|menu" }]] : [])
     ]
   });
 }
@@ -269,6 +359,50 @@ async function onCallback(q) {
   if (data === "brands") {
     await edit(chatId, messageId, "Выбери марку телефона:", brandsKeyboard());
     return;
+  }
+
+  if (parts[0] === "adm") {
+    if (!isAdmin(q.from.id)) {
+      await send(chatId, "Админ-меню доступно только админу. Твой ID: <code>" + q.from.id + "</code>");
+      return;
+    }
+    const action = parts[1];
+    if (action === "menu") {
+      await edit(chatId, messageId, adminMenuText(q.from.id), adminKeyboard(q.from.id));
+      return;
+    }
+    if (action === "stats") {
+      await edit(chatId, messageId, statsText(), adminKeyboard(q.from.id));
+      return;
+    }
+    if (action === "users") {
+      await edit(chatId, messageId, usersText(), adminKeyboard(q.from.id));
+      return;
+    }
+    if (action === "stars") {
+      db.testStars[String(q.from.id)] = (db.testStars[String(q.from.id)] || 0) + 30;
+      saveDb();
+      await edit(chatId, messageId, adminMenuText(q.from.id), adminKeyboard(q.from.id));
+      return;
+    }
+    if (action === "grant") {
+      const id = String(q.from.id);
+      const balance = db.testStars[id] || 0;
+      const already = db.paid[id];
+      if (already) {
+        await edit(chatId, messageId, "Премиум уже открыт.\n\n" + adminMenuText(q.from.id), adminKeyboard(q.from.id));
+        return;
+      }
+      if (balance < PRICE_STARS) {
+        await edit(chatId, messageId, "Не хватает виртуальных звёзд. Нужно " + PRICE_STARS + ", у тебя " + balance + ".\n\n" + adminMenuText(q.from.id), adminKeyboard(q.from.id));
+        return;
+      }
+      db.testStars[id] = balance - PRICE_STARS;
+      db.paid[id] = { date: new Date().toISOString(), amount: 0, currency: "XTR", test: true };
+      saveDb();
+      await edit(chatId, messageId, "✅ Премиум открыт тестом. Реальных звёзд не списано.\n\n" + adminMenuText(q.from.id), adminKeyboard(q.from.id));
+      return;
+    }
   }
 
   if (data === "search") {
@@ -322,7 +456,7 @@ async function onPreCheckout(q) {
 
 async function onPayment(msg) {
   const sp = msg.successful_payment;
-  db.paid[String(msg.from.id)] = { date: new Date().toISOString(), amount: sp.total_amount, currency: sp.currency };
+  db.paid[String(msg.from.id)] = { date: new Date().toISOString(), amount: sp.total_amount, currency: sp.currency, test: false };
   saveDb();
   const parts = String(sp.invoice_payload).split("|");
   const brandId = parts[1] && BRANDS.some((b) => b.id === parts[1]) ? parts[1] : BRANDS[0].id;
@@ -339,6 +473,21 @@ async function onText(msg) {
   const chatId = msg.chat.id;
   const text = (msg.text || "").trim();
   if (text === "/start" || text === "/help" || text === "/menu") return onStart(msg);
+
+  if (text === "/id" || text === "/myid") {
+    return send(chatId, "Твой ID: <code>" + msg.from.id + "</code>");
+  }
+
+  if (text === "/admin") {
+    if (!isAdmin(msg.from.id)) {
+      return send(
+        chatId,
+        "Ты не админ. Твой ID: <code>" + msg.from.id + "</code>" +
+          (ADMIN_IDS.length ? "" : "\n\nПеременная ADMIN_ID пустая. Добавь этот ID в FadeHost → Settings → Environment variables как ADMIN_ID.")
+      );
+    }
+    return send(chatId, adminMenuText(msg.from.id), adminKeyboard(msg.from.id));
+  }
 
   if (!waitingSearch.has(chatId)) {
     return send(chatId, "Нажми «Выбрать устройство» или «Найти по названию».", {
@@ -381,6 +530,8 @@ async function poll() {
       for (const u of updates) {
         offset = u.update_id + 1;
         try {
+          if (u.message) touchUser(u.message.from);
+          if (u.callback_query) touchUser(u.callback_query.from);
           if (u.message && u.message.successful_payment) await onPayment(u.message);
           else if (u.message) await onText(u.message);
           else if (u.callback_query) await onCallback(u.callback_query);
@@ -430,5 +581,10 @@ module.exports = {
   copyText,
   brandsKeyboard,
   modelsKeyboard,
-  settingsKeyboard
+  settingsKeyboard,
+  adminKeyboard,
+  adminMenuText,
+  statsText,
+  usersText,
+  isAdmin
 };
