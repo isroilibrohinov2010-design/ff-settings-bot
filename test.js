@@ -36,7 +36,7 @@ function checkKeyboard(name, kb) {
         const cb = bytes(btn.callback_data);
         stats.maxCallback = Math.max(stats.maxCallback, cb);
         if (cb > MAX_CALLBACK_BYTES) errors.push(name + ": callback_data " + cb + " байт: " + btn.callback_data);
-        if (!/^(brands|search|b\|[a-z0-9]+|m\|[a-z0-9]+\|\d+|t\|(free|premium)\|[a-z0-9]+\|\d+|buy\|[a-z0-9]+\|\d+)$/.test(btn.callback_data)) {
+        if (!/^(brands|search|b\|[a-z0-9]+|m\|[a-z0-9]+\|\d+|t\|(free|premium)\|[a-z0-9]+\|\d+|buy\|[a-z0-9]+\|\d+|adm\|(menu|stats|users|stars|grant))$/.test(btn.callback_data)) {
           errors.push(name + ": странный callback_data: " + JSON.stringify(btn.callback_data));
         }
         const parts = btn.callback_data.split("|");
@@ -82,6 +82,13 @@ function checkText(name, text) {
 
 // 1. стартовые клавиатуры
 checkKeyboard("brandsKeyboard", b.brandsKeyboard());
+
+// админ-меню
+checkKeyboard("adminKeyboard", b.adminKeyboard("123456"));
+checkText("adminMenuText", b.adminMenuText("123456"));
+checkText("statsText", b.statsText());
+checkText("usersText", b.usersText());
+if (b.isAdmin("123456") !== false) errors.push("isAdmin без ADMIN_ID должен быть false");
 
 // 2. все марки и модели
 for (const brand of BRANDS) {
