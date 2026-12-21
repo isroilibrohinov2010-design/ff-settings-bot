@@ -92,32 +92,39 @@ function usersText() {
 }
 
 /* ---------- настройки ---------- */
+/* Ползунки чувствительности в Free Fire идут до 200. Свободный обзор — до 120. */
+/* Значения собраны из гайдов на OB56 (декабрь 2026): обзор 170–195,
+   каждый прицел на 10–20 ниже предыдущего, снайпер самый низкий. */
 const BASE = {
-  1: { general: 96, red: 92, x2: 86, x4: 80, sniper: 70, free: 76, dpi: 480, fire: 62 },
-  2: { general: 90, red: 84, x2: 78, x4: 72, sniper: 62, free: 68, dpi: 460, fire: 58 },
-  3: { general: 82, red: 76, x2: 70, x4: 64, sniper: 54, free: 62, dpi: 440, fire: 54 }
+  1: { general: 192, red: 184, x2: 170, x4: 152, sniper: 112, free: 120 },
+  2: { general: 184, red: 176, x2: 162, x4: 146, sniper: 102, free: 116 },
+  3: { general: 176, red: 168, x2: 154, x4: 140, sniper: 95, free: 112 }
 };
 const TIER_NAME = { 1: "Бюджетный", 2: "Средний класс", 3: "Флагман" };
+
+const GRAPHICS = {
+  1: "Графика «Плавно», тени выкл, FPS «Высокий». Экран 60 Гц держит ровный FPS. «Ускорение FPS» из OB56 не включай — телефон начнёт греться.",
+  2: "Графика «Стандарт», тени выкл, FPS «Высокий». Холодный телефон — включи «Ускорение FPS» (90–120 FPS) из OB56.",
+  3: "Графика «Ультра», тени вкл, FPS «Максимум» + «Ускорение FPS» из OB56. Флагман держит 120 FPS без просадок."
+};
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
 
 function compute(tier, inch, hz) {
   const b = BASE[tier];
-  const adj = (hz >= 144 ? -6 : hz >= 120 ? -4 : 0) + (inch >= 6.7 ? -4 : inch <= 5.2 ? 4 : 0);
-  const c = (v) => clamp(v + adj, 20, 100);
+  const adj = (hz >= 144 ? -8 : hz >= 120 ? -5 : 0) + (inch >= 6.7 ? -5 : inch <= 5.2 ? 5 : 0);
+  const c = (v) => clamp(v + adj, 20, 200);
   return {
     general: c(b.general),
     red: c(b.red),
     x2: c(b.x2),
     x4: c(b.x4),
     sniper: c(b.sniper),
-    free: c(b.free),
-    dpi: b.dpi,
-    fire: clamp(b.fire + (inch <= 5.2 ? 6 : 0) - (inch >= 6.7 ? 4 : 0), 38, 90),
-    gyro: clamp(72 + (hz >= 120 ? 5 : 0) - (inch >= 6.7 ? 4 : 0) - (tier === 3 ? 3 : 0), 30, 100),
-    drag: clamp(86 - (inch >= 6.7 ? 5 : 0) + (tier === 3 ? 4 : 0), 40, 100),
-    fireOpacity: 62,
-    hud: inch >= 6.7 ? 88 : 100
+    free: clamp(b.free + adj, 20, 120),
+    fire: clamp(44 + (inch <= 5.2 ? 4 : 0) - (inch >= 6.7 ? 2 : 0), 36, 52),
+    fireOpacity: 55,
+    hud: inch >= 6.7 ? 88 : 100,
+    graphics: GRAPHICS[tier]
   };
 }
 
@@ -147,7 +154,7 @@ function lifehacks(tier, inch, hz, brandId) {
   if (tier === 1) list.push("Бюджетный телефон: графика «Плавно», тени выкл, FPS «Высокий».");
   if (tier === 2) list.push("Средний класс: графика «Стандарт», тени выкл, FPS «Высокий».");
   if (tier === 3) list.push("Флагман: графика «Ультра», FPS максимум.");
-  if (hz >= 120) list.push("Экран " + hz + " Гц: включи максимальную частоту в настройках.");
+  if (hz >= 120) list.push("Экран " + hz + " Гц: включи максимальную частоту в настройках и «Ускорение FPS» из OB56.");
   if (hz === 60) list.push("Экран 60 Гц: не завышай чувствительность, будет дёргаться.");
   if (inch <= 5.5) list.push("Маленький экран: играй 3 пальца, огонь в правый верх.");
   if (inch >= 6.7) list.push("Большой экран: вынеси кнопку огня ближе к центру справа.");
@@ -178,16 +185,17 @@ function settingsCard(brandId, index, paid, tab) {
       "2x: <b>" + c.x2 + "</b>\n" +
       "4x: <b>" + c.x4 + "</b>\n" +
       "Снайпер: <b>" + c.sniper + "</b>\n" +
-      "Свободный обзор: <b>" + c.free + "</b>\n\n" +
-      "🔥 <b>Кнопка огня</b>\nРазмер: <b>" + c.fire + "</b> · DPI: <b>" + c.dpi + "</b>\n\n" +
+      "Свободный обзор (скользящий курсор): <b>" + c.free + "</b>\n\n" +
+      "Ползунки в игре до 200, свободный обзор — до 120.\n\n" +
+      "🔥 <b>Кнопка огня</b>\nРазмер: <b>" + c.fire + "</b> · место: справа, чуть выше центра.\n\n" +
       "💡 " + (BRAND_TIPS[brand.id] || BRAND_TIPS.other);
   } else if (!paid) {
     body =
       "🔒 <b>Премиум-настройки</b>\n\n" +
       "Открой за " + PRICE_STARS + " ⭐ и получи:\n" +
-      "• гироскоп и скорость свайпа\n" +
-      "• прозрачность кнопки огня и HUD\n" +
-      "• точный DPI под модель\n" +
+      "• свободный обзор и точные ползунки под модель\n" +
+      "• прозрачность кнопки огня и размер HUD\n" +
+      "• настройки графики под твой экран\n" +
       "• 5–7 лайфхаков под твою марку\n" +
       "• готовый текст для копирования\n\n" +
       "Звёзды списываются один раз — премиум остаётся навсегда.";
@@ -201,12 +209,11 @@ function settingsCard(brandId, index, paid, tab) {
       "Снайпер: <b>" + c.sniper + "</b>\n" +
       "Свободный обзор: <b>" + c.free + "</b>\n\n" +
       "⭐ <b>Только в премиуме</b>\n" +
-      "Гироскоп: <b>" + c.gyro + "</b>\n" +
-      "Скорость свайпа: <b>" + c.drag + "</b>\n" +
-      "Прозрачность огня: <b>" + c.fireOpacity + "</b>\n" +
-      "HUD и кнопки: <b>" + c.hud + "</b>\n\n" +
-      "🔥 <b>Кнопка огня</b>\nРазмер: <b>" + c.fire + "</b> · DPI: <b>" + c.dpi + "</b>\n" +
-      "Схема: 4 пальца, огонь справа сверху.\n\n" +
+      "Прозрачность кнопки огня: <b>" + c.fireOpacity + "</b>\n" +
+      "Размер кнопок HUD: <b>" + c.hud + "</b>\n\n" +
+      "🔥 <b>Кнопка огня</b>\nРазмер: <b>" + c.fire + "</b> · место: справа сверху.\n" +
+      "Схема: 4 пальца, прыжок слева.\n\n" +
+      "🎮 <b>Графика</b>\n" + c.graphics + "\n\n" +
       "💡 <b>Лайфхаки</b>\n" +
       lifehacks(model[1], model[2], model[3], brand.id).map((t, i) => (i + 1) + ". " + t).join("\n");
   }
@@ -226,11 +233,10 @@ function copyText(brandId, index, paid) {
     "4x: " + c.x4,
     "Снайпер: " + c.sniper,
     "Свободный обзор: " + c.free,
-    "Кнопка огня: " + c.fire,
-    "DPI: " + c.dpi
+    "Кнопка огня (размер): " + c.fire
   ];
   if (paid) {
-    lines.push("Гироскоп: " + c.gyro, "Свайп: " + c.drag, "Прозрачность огня: " + c.fireOpacity, "HUD: " + c.hud);
+    lines.push("Прозрачность огня: " + c.fireOpacity, "Размер HUD: " + c.hud);
   }
   return lines.join("\n");
 }
@@ -339,7 +345,7 @@ async function onStart(msg) {
     "Найду настройки под твою модель: iPhone 5 → 18 Pro Max, Samsung, POCO, Redmi, Infinix, Tecno, realme, vivo и другие.\n\n" +
     "Есть два вида:\n" +
     "• обычные — бесплатно\n" +
-    "• премиум за " + PRICE_STARS + " ⭐ — больше ползунков, гироскоп и лайфхаки";
+    "• премиум за " + PRICE_STARS + " ⭐ — больше настроек и лайфхаки";
   await send(msg.chat.id, text, {
     inline_keyboard: [
       [{ text: "📱 Выбрать устройство", callback_data: "brands" }],
@@ -441,7 +447,7 @@ async function onCallback(q) {
     await api("sendInvoice", {
       chat_id: chatId,
       title: "Премиум-настройки Free Fire",
-      description: "Гироскоп, свайп, HUD, DPI и лайфхаки под твою модель. Оплата один раз.",
+      description: "Точные ползунки, свободный обзор, HUD, графика и лайфхаки под твою модель. Оплата один раз.",
       payload: "premium|" + brandId + "|" + index,
       currency: "XTR",
       prices: [{ label: "Премиум", amount: PRICE_STARS }]
