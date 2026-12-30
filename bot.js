@@ -306,14 +306,21 @@ function adminMenuText(userId) {
 }
 
 /* ---------- Telegram API ---------- */
-async function api(method, payload) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function api(method, payload, quiet) {
   const res = await fetch(API + "/" + method, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload || {})
   });
   const json = await res.json().catch(() => ({ ok: false }));
-  if (!json.ok) console.error(method, JSON.stringify(json).slice(0, 300));
+  if (!json.ok && !quiet) {
+    // «message is not modified» — обычный ответ, когда нажали ту же кнопку.
+    if (!/message is not modified/.test(json.description || "")) {
+      console.error(method, JSON.stringify(json).slice(0, 300));
+    }
+  }
   return json;
 }
 
@@ -528,10 +535,21 @@ async function onText(msg) {
 /* ---------- длинный опрос ---------- */
 async function poll() {
   let offset = 0;
+  let fails = 0;
   console.log("Бот запущен.");
   while (true) {
     try {
-      const res = await api("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "callback_query", "pre_checkout_query"] });
+      const res = await api("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "callback_query", "pre_checkout_query"] }, true);
+      if (!res || !res.ok) {
+        // Пауза перед следующей попыткой: без неё цикл забивает Telegram запросами.
+        fails++;
+        if (fails === 1 || fails % 10 === 0) {
+          console.error("getUpdates:", (res && res.error_code) || "no response", (res && res.description) || "");
+        }
+        await sleep(Math.min(30000, 2000 * Math.min(fails, 15)));
+        continue;
+      }
+      fails = 0;
       const updates = res.result || [];
       for (const u of updates) {
         offset = u.update_id + 1;
@@ -546,9 +564,11 @@ async function poll() {
           console.error("update:", e.message);
         }
       }
+      if (!updates.length) await sleep(300);
     } catch (e) {
-      console.error("poll:", e.message);
-      await new Promise((r) => setTimeout(r, 3000));
+      fails++;
+      if (fails === 1 || fails % 10 === 0) console.error("poll:", e.message);
+      await sleep(Math.min(30000, 2000 * Math.min(fails, 15)));
     }
   }
 }
@@ -564,19 +584,26 @@ if (require.main === module) {
     console.error("Нет переменной TELEGRAM_BOT_TOKEN. Сохрани токен в секретах проекта.");
     process.exit(1);
   }
-  getMe()
-    .then((data) => {
-      if (!data.ok) {
+  // Любая случайная ошибка не должна молча останавливать бота.
+  process.on("unhandledRejection", (err) => console.error("unhandled:", err && err.message));
+  process.on("uncaughtException", (err) => console.error("uncaught:", err && err.message));
+
+  const start = async () => {
+    while (true) {
+      try {
+        const data = await getMe();
+        if (data.ok) {
+          console.log("Подключено к боту @" + data.result.username);
+          return poll();
+        }
         console.error("Токен не принят Telegram:", data.description || data);
-        process.exit(1);
+      } catch (err) {
+        console.error("Нет связи с Telegram:", err.message);
       }
-      console.log("Подключено к боту @" + data.result.username);
-      return poll();
-    })
-    .catch((err) => {
-      console.error("Нет связи с Telegram:", err.message);
-      process.exit(1);
-    });
+      await sleep(5000);
+    }
+  };
+  start();
 }
 
 module.exports = {
